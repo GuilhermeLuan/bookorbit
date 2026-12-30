@@ -50,6 +50,7 @@ export function useReaderAnnotationActions({
   deleteAnnotation,
 }: ReaderAnnotationActionsOptions) {
   const isSaving = ref(false)
+  let lastColor = DEFAULT_NOTE_HIGHLIGHT_COLOR
 
   function selectedAnnotation(): Annotation | null {
     const id = selection.overlappingAnnotationId.value
@@ -106,13 +107,22 @@ export function useReaderAnnotationActions({
     }
   }
 
-  function handleHighlight(color: string, style: string) {
+  function applyHighlight(color: string, style: string) {
     return whileSaving(async () => {
       const outcome = await saveHighlight(color, style)
       if (outcome === 'nothing') return
       if (outcome === 'failed') toast.error(i18n.global.t('reader.toast.highlightSaveFailed'))
       selection.dismiss()
     })
+  }
+
+  function handleHighlight(color: string, style: string) {
+    lastColor = color
+    return applyHighlight(color, style)
+  }
+
+  function highlightSelection() {
+    return applyHighlight(selectedAnnotation()?.color ?? lastColor, DEFAULT_NOTE_HIGHLIGHT_STYLE)
   }
 
   function handleOpenNoteDialog() {
@@ -147,5 +157,5 @@ export function useReaderAnnotationActions({
     if (annotation.cfi) deleteAnnotation(annotation.cfi)
   }
 
-  return { isSaving, handleHighlight, handleOpenNoteDialog, handleSaveNote, handleDeleteAnnotation }
+  return { isSaving, handleHighlight, highlightSelection, handleOpenNoteDialog, handleSaveNote, handleDeleteAnnotation }
 }

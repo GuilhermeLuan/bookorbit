@@ -17842,6 +17842,7 @@
       "prevNextPage": "Previous/next page",
       "goToStart": "Go to start of book",
       "goToEnd": "Go to end of book",
+      "highlightSelection": "Highlight selected text",
       "toggleBookmark": "Toggle bookmark",
       "toggleFullscreen": "Toggle fullscreen",
       "cycleFooterMode": "Cycle footer info mode"

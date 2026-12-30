@@ -42,6 +42,7 @@ const shortcutGroups = computed(() => [
   {
     title: t('reader.shortcuts.groups.actions'),
     shortcuts: [
+      { key: 'h', description: t('reader.shortcuts.highlightSelection') },
       { key: 'b', description: t('reader.shortcuts.toggleBookmark') },
       { key: 'f', description: t('reader.shortcuts.toggleFullscreen') },
       { key: 'm', description: t('reader.shortcuts.cycleFooterMode') },

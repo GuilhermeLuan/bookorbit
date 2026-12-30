@@ -9,6 +9,7 @@ type ZoomEvent = { level: number; previousLevel: number; mode: string }
 type ZoomSetting = { mode: string } | { level: number }
 
 const mocks = vi.hoisted(() => ({
+  handleHighlightKey: vi.fn<(event: KeyboardEvent) => boolean>(() => false),
   listeners: {} as Partial<Record<'onPageChanged' | 'onZoomChanged' | 'onSettingsChanged', (event: unknown) => void>>,
   currentPages: [0] as number[],
   goToPage: vi.fn<(page: number, options?: { behavior?: string }) => void>(),
@@ -108,6 +109,7 @@ vi.mock('../composables/usePdfHighlights', () => ({
     isSaving: ref(false),
     showNoteDialog: ref(false),
     noteText: ref(''),
+    handleHighlightKey: mocks.handleHighlightKey,
   }),
 }))
 
@@ -179,6 +181,22 @@ describe('PdfReaderContent', () => {
   afterEach(() => {
     for (const wrapper of mounted.splice(0)) wrapper.unmount()
     vi.unstubAllGlobals()
+  })
+
+  it('offers h to the highlights from a button but not while typing', () => {
+    mocks.handleHighlightKey.mockClear()
+    mountContent(1)
+    const field = page.createElement('input')
+    const button = page.createElement('button')
+    page.body.append(field, button)
+
+    press('h', {}, field)
+    expect(mocks.handleHighlightKey).not.toHaveBeenCalled()
+    press('h', {}, button)
+    expect(mocks.handleHighlightKey).toHaveBeenCalledTimes(1)
+
+    field.remove()
+    button.remove()
   })
 
   beforeEach(() => {

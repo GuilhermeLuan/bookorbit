@@ -221,4 +221,28 @@ describe('useReaderAnnotationActions', () => {
     expect(deleteAnnotation).not.toHaveBeenCalled()
     expect(toastError).toHaveBeenCalledWith('Could not delete the highlight')
   })
+
+  it('highlights by shortcut in yellow until another color is picked', async () => {
+    const { actions, create } = makeHarness()
+    create.mockResolvedValue(makeAnnotation())
+
+    await actions.highlightSelection()
+    await actions.handleHighlight('#38BDF8', 'underline')
+    await actions.highlightSelection()
+
+    expect(create).toHaveBeenNthCalledWith(1, 9, expect.objectContaining({ color: '#FACC15', style: 'highlight' }))
+    expect(create).toHaveBeenNthCalledWith(3, 9, expect.objectContaining({ color: '#38BDF8', style: 'highlight' }))
+  })
+
+  it('keeps the color of an existing annotation when highlighting by shortcut', async () => {
+    const existing = makeAnnotation({ color: '#F472B6', style: 'underline' })
+    const { actions, create, update, selection } = makeHarness([existing])
+    selection.overlappingAnnotationId.value = 42
+    update.mockResolvedValueOnce(existing)
+
+    await actions.highlightSelection()
+
+    expect(update).toHaveBeenCalledWith(9, 42, { color: '#F472B6', style: 'highlight' })
+    expect(create).not.toHaveBeenCalled()
+  })
 })

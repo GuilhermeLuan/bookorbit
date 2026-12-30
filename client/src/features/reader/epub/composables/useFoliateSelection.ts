@@ -33,6 +33,7 @@ export function useFoliateSelection(getView: () => unknown) {
   let onTextSelected: ((detail: SelectionDetail) => void) | undefined
   let onInteractionStart: (() => void) | undefined
   let selectionChangeTimeout: ReturnType<typeof setTimeout> | null = null
+  let activeDoc: Document | null = null
   const interactingDocs = new WeakSet<Document>()
   const changedDocs = new WeakSet<Document>()
 
@@ -83,6 +84,7 @@ export function useFoliateSelection(getView: () => unknown) {
   function handleInteractionStart(doc: Document) {
     clearSelectionTimer()
     interactingDocs.add(doc)
+    activeDoc = doc
     const selection = doc.defaultView?.getSelection()
     if (!selection || selection.isCollapsed || selection.rangeCount === 0) return
     changedDocs.add(doc)
@@ -92,6 +94,7 @@ export function useFoliateSelection(getView: () => unknown) {
   function handleInteractionEnd(doc: Document) {
     if (!interactingDocs.has(doc)) return
     interactingDocs.delete(doc)
+    activeDoc = null
 
     const selection = doc.defaultView?.getSelection()
     const hasSelection = Boolean(selection && !selection.isCollapsed && selection.rangeCount > 0)
@@ -109,5 +112,19 @@ export function useFoliateSelection(getView: () => unknown) {
     if ('ontouchstart' in window || navigator.maxTouchPoints > 0) scheduleSelection(doc, 300)
   }
 
-  return { setHandler, setInteractionStartHandler, handleSelectionEnd, handleSelectionChange, handleInteractionStart, handleInteractionEnd }
+  function isSelecting() {
+    if (selectionChangeTimeout) return true
+    const selection = activeDoc?.defaultView?.getSelection()
+    return Boolean(selection && !selection.isCollapsed)
+  }
+
+  return {
+    setHandler,
+    setInteractionStartHandler,
+    handleSelectionEnd,
+    handleSelectionChange,
+    handleInteractionStart,
+    handleInteractionEnd,
+    isSelecting,
+  }
 }

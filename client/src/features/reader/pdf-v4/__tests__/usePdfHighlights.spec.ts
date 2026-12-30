@@ -493,4 +493,79 @@ describe('usePdfHighlights', () => {
 
     unmount()
   })
+
+  describe('highlight key', () => {
+    const PAGE = { pageIndex: 1, rects: [RECT], text: 'picked' }
+
+    function pressH(highlights: Highlights) {
+      return highlights.handleHighlightKey(new KeyboardEvent('keydown', { key: 'h', cancelable: true }))
+    }
+
+    it('highlights the selection in the last picked color', async () => {
+      apiMock.mockResolvedValue(response(true, []))
+      const { highlights, unmount } = mountHighlights()
+      await flushPromises()
+      apiMock.mockResolvedValue(response(true, annotation()))
+
+      await select(PAGE)
+      expect(pressH(highlights)).toBe(true)
+      await flushPromises()
+      await select({ ...PAGE, pageIndex: 2 })
+      await highlights.applyHighlight('#38BDF8', 'underline')
+      await select({ ...PAGE, pageIndex: 3 })
+      pressH(highlights)
+      await flushPromises()
+
+      expect(postBodies().map(({ color, style }) => [color, style])).toEqual([
+        ['#FACC15', 'highlight'],
+        ['#38BDF8', 'underline'],
+        ['#38BDF8', 'highlight'],
+      ])
+      unmount()
+    })
+
+    it('keeps a press made before the pointer is released', async () => {
+      apiMock.mockResolvedValue(response(true, []))
+      const { highlights, unmount } = mountHighlights()
+      await flushPromises()
+      apiMock.mockResolvedValue(response(true, annotation()))
+      mocks.selected = [PAGE]
+
+      mocks.selecting = true
+      expect(pressH(highlights)).toBe(true)
+      expect(postBodies()).toHaveLength(0)
+      mocks.selecting = false
+      mocks.listeners.onCommitted?.()
+      await flushPromises()
+
+      expect(postBodies()).toHaveLength(1)
+      unmount()
+    })
+
+    it('keeps a press made before the popup appears', async () => {
+      apiMock.mockResolvedValue(response(true, []))
+      const { highlights, unmount } = mountHighlights()
+      await flushPromises()
+      apiMock.mockResolvedValue(response(true, annotation()))
+      mocks.selected = [PAGE]
+
+      mocks.listeners.onCommitted?.()
+      expect(highlights.popupVisible.value).toBe(false)
+      expect(pressH(highlights)).toBe(true)
+      expect(postBodies()).toHaveLength(0)
+      await flushPromises()
+
+      expect(postBodies()).toHaveLength(1)
+      unmount()
+    })
+
+    it('ignores the key without a selection', async () => {
+      apiMock.mockResolvedValue(response(true, []))
+      const { highlights, unmount } = mountHighlights()
+      await flushPromises()
+
+      expect(pressH(highlights)).toBe(false)
+      unmount()
+    })
+  })
 })

@@ -471,6 +471,8 @@ function handleKeydown(event: KeyboardEvent) {
     return
   }
   if (event.key === ' ' && handleScreenScrollKey(event)) return
+  const typing = target?.matches('input, textarea, select, [contenteditable="true"]') === true
+  if (!typing && !hasModalOpen.value && highlights.handleHighlightKey(event)) return
   if (editing || editingBookmark.value) return
 
   if (event.key === 'Escape') {

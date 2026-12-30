@@ -245,4 +245,23 @@ describe('useFoliateSelection', () => {
 
     vi.useRealTimers()
   })
+
+  it('reports selecting from the drag until the selection is emitted', () => {
+    vi.useFakeTimers()
+    const range = makeRange('picked', { left: 0, top: 0, bottom: 10, width: 10 })
+    const native = { isCollapsed: true, rangeCount: 1, getRangeAt: () => range }
+    const doc = makeDoc({ selection: native as unknown as Selection })
+    const foliateSelection = useFoliateSelection(() => null)
+
+    foliateSelection.handleInteractionStart(doc)
+    expect(foliateSelection.isSelecting()).toBe(false)
+    native.isCollapsed = false
+    expect(foliateSelection.isSelecting()).toBe(true)
+    foliateSelection.handleInteractionEnd(doc)
+    expect(foliateSelection.isSelecting()).toBe(true)
+    vi.runAllTimers()
+    expect(foliateSelection.isSelecting()).toBe(false)
+
+    vi.useRealTimers()
+  })
 })

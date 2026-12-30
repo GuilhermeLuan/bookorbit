@@ -22,6 +22,7 @@ import { useNewerPosition } from './epub/composables/useNewerPosition'
 import { useReaderMarksRefresh } from './epub/composables/useReaderMarksRefresh'
 import { useToc } from './epub/composables/useToc'
 import { useSearch, type FoliateView } from './epub/composables/useSearch'
+import { useHighlightKey } from './shared/composables/useHighlightKey'
 import { useReaderSelection } from './epub/composables/useReaderSelection'
 import { useReaderSidebarPin } from './epub/composables/useReaderSidebarPin'
 import { useReaderKeyboardShortcuts } from './epub/composables/useReaderKeyboardShortcuts'
@@ -384,6 +385,7 @@ const {
   setSelectionInteractionStartHandler,
   setAnnotationClickHandler,
   setKeyInterceptor,
+  isSelectingText,
   view: foliateView,
   bookLanguage,
   isFixedLayout,
@@ -426,7 +428,6 @@ const followAlong = useFollowAlong({
   // The player counts the time as listening from here on.
   onVoiceStarts: () => endSession(),
 })
-setKeyInterceptor(followAlong.handleKey)
 const listen = useListenSource([narration.source, followAlong.source, speech.source])
 
 const newerPosition = useNewerPosition({
@@ -450,6 +451,7 @@ function leaveNarrationForNewerPosition() {
 const {
   isSaving: isSavingAnnotation,
   handleHighlight,
+  highlightSelection,
   handleOpenNoteDialog,
   handleSaveNote,
   handleDeleteAnnotation: deleteReaderAnnotation,
@@ -463,6 +465,13 @@ const {
   redrawAnnotation,
   deleteAnnotation,
 })
+
+const highlightKey = useHighlightKey({
+  isReady: () => selection.visible.value,
+  isSelecting: isSelectingText,
+  highlight: () => void highlightSelection(),
+})
+setKeyInterceptor((event) => highlightKey.handleKey(event) || followAlong.handleKey(event))
 
 const marksDrawn = ref(false)
 const { refreshMarks } = useReaderMarksRefresh({
@@ -479,6 +488,12 @@ const { refreshMarks } = useReaderMarksRefresh({
 function handleTextSelected(detail: SelectionDetail) {
   const match = findMatchingCfiRange(annotations.annotations.value, detail.cfi)
   selection.show(detail, match?.id ?? null)
+  highlightKey.flush()
+}
+
+function handleSelectionInteractionStart() {
+  highlightKey.cancel()
+  selection.dismiss()
 }
 
 function handleAnnotationClick(cfi: string, getAnchor: SelectionDetail['getAnchor']) {
@@ -488,7 +503,7 @@ function handleAnnotationClick(cfi: string, getAnchor: SelectionDetail['getAncho
 }
 
 setTextSelectedHandler(handleTextSelected)
-setSelectionInteractionStartHandler(selection.dismiss)
+setSelectionInteractionStartHandler(handleSelectionInteractionStart)
 setAnnotationClickHandler(handleAnnotationClick)
 
 onMounted(async () => {

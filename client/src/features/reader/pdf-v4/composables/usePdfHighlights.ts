@@ -4,6 +4,7 @@ import { useSelection, useSelectionEvent, type TextRange } from '@embedpdf/vue/s
 import { useStage } from '@embedpdf/vue/stage'
 import type { AnnotationItem, AnnotationRect } from '@bookorbit/types'
 import { useFileAnnotations } from '../../shared/composables/useFileAnnotations'
+import { useHighlightKey } from '../../shared/composables/useHighlightKey'
 import { boundingRect, findOverlappingAnnotation, toAnnotationRect, toPdfPosition } from '../lib/pdf-annotation-render'
 
 const DEFAULT_HIGHLIGHT_COLOR = '#FACC15'
@@ -51,6 +52,8 @@ export function usePdfHighlights({ bookId, fileId }: UsePdfHighlightsOptions) {
   // Bumped on every new selection and clear so a slow captureSelection() cannot
   // apply its result after the selection has already changed or been cleared.
   let selectionGeneration = 0
+  let settlingCount = 0
+  let lastColor = DEFAULT_HIGHLIGHT_COLOR
 
   function pageIndexOf(page: PageRef): number | null {
     return pageIndexByObject.value.get(page.objectNumber) ?? null
@@ -126,6 +129,13 @@ export function usePdfHighlights({ bookId, fileId }: UsePdfHighlightsOptions) {
     popupVisible.value = captured.length > 0
   }
 
+  async function handleSelectionCommitted() {
+    settlingCount += 1
+    await handleSelectionSettled()
+    settlingCount -= 1
+    highlightKey.flush()
+  }
+
   function handleSelectionChanged() {
     if (!selection.isSelecting()) return
     selectionGeneration += 1
@@ -133,6 +143,7 @@ export function usePdfHighlights({ bookId, fileId }: UsePdfHighlightsOptions) {
   }
 
   function handleSelectionCleared() {
+    highlightKey.cancel()
     selectionGeneration += 1
     popupVisible.value = false
     pendingSelection = []
@@ -141,7 +152,7 @@ export function usePdfHighlights({ bookId, fileId }: UsePdfHighlightsOptions) {
 
   useSelectionEvent(
     (capability) => capability.onCommitted,
-    () => void handleSelectionSettled(),
+    () => void handleSelectionCommitted(),
   )
   useSelectionEvent((capability) => capability.onChanged, handleSelectionChanged)
   useSelectionEvent((capability) => capability.onCleared, handleSelectionCleared)
@@ -218,6 +229,17 @@ export function usePdfHighlights({ bookId, fileId }: UsePdfHighlightsOptions) {
       isSaving.value = false
     }
   }
+
+  function highlightWithColor(color: string, style: string) {
+    lastColor = color
+    return applyHighlight(color, style)
+  }
+
+  const highlightKey = useHighlightKey({
+    isReady: () => popupVisible.value,
+    isSelecting: () => settlingCount > 0 || selection.isSelecting(),
+    highlight: () => void applyHighlight(selectedAnnotation()?.color ?? lastColor, DEFAULT_HIGHLIGHT_STYLE),
+  })
 
   function openNoteDialog() {
     noteText.value = selectedAnnotation()?.note ?? ''
@@ -298,7 +320,8 @@ export function usePdfHighlights({ bookId, fileId }: UsePdfHighlightsOptions) {
     loading: store.loading,
     loadingMore: store.loadingMore,
     hasMore: store.hasMore,
-    applyHighlight,
+    applyHighlight: highlightWithColor,
+    handleHighlightKey: highlightKey.handleKey,
     openNoteDialog,
     saveNote,
     cancelNoteDialog,

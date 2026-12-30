@@ -18,6 +18,7 @@ describe('KeyboardShortcutsModal', () => {
     const text = wrapper.text()
     expect(text).toContain('Toggle table of contents')
     expect(text).toContain('Toggle search')
+    expect(text).toContain('Highlight selected text')
     expect(text).toContain('Toggle bookmark')
     expect(text).toContain('Toggle fullscreen')
     expect(text).toContain('Cycle footer info mode')
